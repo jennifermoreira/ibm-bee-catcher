@@ -453,8 +453,10 @@ function checkPassword() {
 function applyAppearance(cfg) {
   document.documentElement.style.setProperty('--accent', cfg.accentColor || '#f1c21b');
   document.documentElement.style.setProperty('--bg',     cfg.bgColor     || '#161616');
+  const title = cfg.gameTitle || 'IBM Bee Catcher';
   const titleEl = document.getElementById('game-title');
-  if (titleEl) titleEl.textContent = cfg.gameTitle || 'IBM Bee Catcher';
+  if (titleEl) titleEl.textContent = title;
+  document.querySelectorAll('.game-title-copy').forEach(el => { el.textContent = title; });
 }
 
 // ── Admin Panel ────────────────────────────────────────────────────────────

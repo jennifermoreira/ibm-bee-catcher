@@ -125,6 +125,128 @@ html, body {
 .btn-demo:active { transform: scale(0.97); }
 
 /* =============================================
+   PLAY FOR FUN — NAME ENTRY, BACK BUTTON, LEADERBOARD
+   ============================================= */
+#name-screen {
+  background: var(--bg);
+  gap: 20px;
+  text-align: center;
+  padding: 24px;
+}
+
+#name-screen .logo-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+#name-screen .bee-logo {
+  width: 120px;
+  height: auto;
+  animation: float 3s ease-in-out infinite;
+}
+
+#name-screen h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -1px;
+}
+
+#name-screen p.subtitle {
+  font-size: clamp(1rem, 2.5vw, 1.3rem);
+  color: #a8a8a8;
+  max-width: 480px;
+}
+
+#name-screen p.name-prompt {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ibm-white);
+}
+
+#player-name-input {
+  width: min(360px, 90%);
+  padding: 14px 16px;
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--ibm-white);
+  background: #262626;
+  border: 1px solid #555;
+  border-radius: 4px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#player-name-input:focus { border-color: var(--accent); }
+
+#name-error {
+  min-height: 1.2em;
+  color: var(--ibm-red);
+  font-size: 0.9rem;
+}
+
+.btn-back {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: transparent;
+  color: #a8a8a8;
+  border: 1px solid #444;
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: border-color 0.15s, color 0.15s;
+  z-index: 60;
+}
+.btn-back:hover { border-color: #888; color: #fff; }
+.btn-back.hidden { display: none; }
+
+#result-leaderboard {
+  width: min(420px, 90%);
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+#result-leaderboard.hidden { display: none; }
+
+#result-leaderboard h3 {
+  font-size: 1.1rem;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+#leaderboard-list {
+  list-style: none;
+  counter-reset: rank;
+  padding: 0;
+  margin: 0;
+}
+
+#leaderboard-list li {
+  counter-increment: rank;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #333;
+  text-align: left;
+}
+#leaderboard-list li::before {
+  content: counter(rank) ".";
+  width: 2em;
+  color: #a8a8a8;
+}
+#leaderboard-list li.me { background: var(--ibm-blue); border-radius: 4px; }
+#leaderboard-list .lb-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#leaderboard-list .lb-score { font-weight: 700; }
+
+/* =============================================
    FOOTER
    ============================================= */
 #game-footer {

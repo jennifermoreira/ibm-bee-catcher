@@ -89,11 +89,13 @@ const GameState = {
   combo: 0,
   comboTimer: null,
   demoMode: false,
+  playerName: '',
 };
 
 // ── DOM Refs ───────────────────────────────────────────────────────────────
 const screens = {
   start:  document.getElementById('start-screen'),
+  name:   document.getElementById('name-screen'),
   game:   document.getElementById('game-screen'),
   result: document.getElementById('result-screen'),
 };
@@ -107,6 +109,13 @@ const resultNoPrize   = document.getElementById('result-no-prize');
 const btnStart      = document.getElementById('btn-start');
 const btnDemo       = document.getElementById('btn-demo');
 const btnPlayAgain  = document.getElementById('btn-play-again');
+const btnNameStart  = document.getElementById('btn-name-start');
+const btnBackName   = document.getElementById('btn-back-name');
+const btnBackResult = document.getElementById('btn-back-result');
+const playerInput   = document.getElementById('player-name-input');
+const nameError     = document.getElementById('name-error');
+const resultBoard   = document.getElementById('result-leaderboard');
+const boardList     = document.getElementById('leaderboard-list');
 const bgCanvas      = document.getElementById('bg-canvas');
 
 // ── Hexagon Background ─────────────────────────────────────────────────────
@@ -410,6 +419,67 @@ function flashLight() {
 }
 
 // ── Result Screen ──────────────────────────────────────────────────────────
+// ── Leaderboard (Play for Fun) ─────────────────────────────────────────────
+// Stored in Firebase (shared across devices) with a localStorage fallback.
+const FB_BOARD_PATH = 'ibm_bee_catcher/leaderboard';
+const BOARD_LS_KEY  = 'ibm_bee_catcher_leaderboard_v1';
+const BOARD_SIZE    = 10;
+
+const Leaderboard = {
+  _local() {
+    try { return JSON.parse(localStorage.getItem(BOARD_LS_KEY)) || []; } catch { return []; }
+  },
+  _top(entries) {
+    return entries
+      .sort((a, b) => b.score - a.score || a.ts - b.ts)
+      .slice(0, BOARD_SIZE);
+  },
+  // Save a score; returns the new entry's id
+  add(name, score) {
+    const entry = { name, score, ts: Date.now() };
+    let id;
+    if (_fbDb) {
+      const ref = _fbDb.ref(FB_BOARD_PATH).push();
+      id = ref.key;
+      ref.set(entry).catch(e => console.warn('[BeeCatcher] Leaderboard write failed:', e));
+    } else {
+      id = 'local-' + entry.ts;
+    }
+    const local = this._local();
+    local.push({ ...entry, id });
+    try { localStorage.setItem(BOARD_LS_KEY, JSON.stringify(this._top(local))); } catch {}
+    return id;
+  },
+  // Calls cb(entries) immediately with local data, then again with Firebase data when available
+  load(cb) {
+    cb(this._top(this._local()));
+    if (!_fbDb) return;
+    _fbDb.ref(FB_BOARD_PATH).orderByChild('score').limitToLast(BOARD_SIZE).once('value')
+      .then(snap => {
+        const list = [];
+        snap.forEach(child => { list.push({ id: child.key, ...child.val() }); });
+        cb(this._top(list));
+      })
+      .catch(e => console.warn('[BeeCatcher] Leaderboard read failed:', e));
+  },
+};
+
+function renderLeaderboard(entries, currentId) {
+  boardList.innerHTML = '';
+  entries.forEach(e => {
+    const li = document.createElement('li');
+    if (e.id === currentId) li.className = 'me';
+    const nm = document.createElement('span');
+    nm.className = 'lb-name';
+    nm.textContent = e.name;
+    const sc = document.createElement('span');
+    sc.className = 'lb-score';
+    sc.textContent = e.score;
+    li.append(nm, sc);
+    boardList.appendChild(li);
+  });
+}
+
 function showResult(score) {
   const cfg = AdminConfig.get();
   const demo = GameState.demoMode;
@@ -421,32 +491,20 @@ function showResult(score) {
   giftImg.src = '';
   giftImg.classList.add('hidden');
 
-  // Demo mode notice
-  const demoNotice = document.getElementById('result-demo-notice');
   const disclaimer = document.getElementById('result-disclaimer');
-  if (demo) {
-    demoNotice.classList.remove('hidden');
-    disclaimer.classList.add('hidden');
-  } else {
-    demoNotice.classList.add('hidden');
-    disclaimer.classList.remove('hidden');
-  }
+  disclaimer.classList.toggle('hidden', demo);
+  resultBoard.classList.toggle('hidden', !demo);
+  btnBackResult.classList.toggle('hidden', !demo);
+  document.getElementById('result-body').classList.toggle('hidden', demo);
 
   if (demo) {
-    // Demo mode — show what tier they would have won, but award nothing
-    const tiers = [...cfg.tiers].sort((a, b) => b.minBees - a.minBees);
-    const won   = tiers.find(t => score >= t.minBees);
+    // Play for Fun — no tiers/gifts; record name + bees on the leaderboard
     resultPrize.classList.add('hidden');
     resultGiftPanel.classList.add('hidden');
-    resultNoPrize.classList.remove('hidden');
-    if (score === 0) {
-      resultNoPrize.textContent = "No bees caught — keep practising!";
-    } else if (won) {
-      resultNoPrize.textContent = `Great catch! In a real game you'd win the ${won.name} tier 🎁`;
-      setTimeout(() => { launchConfetti(); flashLight(); }, 150);
-    } else {
-      resultNoPrize.textContent = "So close! A few more bees and you'd win a prize!";
-    }
+    resultNoPrize.classList.add('hidden');
+    const id = Leaderboard.add(GameState.playerName, score);
+    Leaderboard.load(entries => renderLeaderboard(entries, id));
+    if (score > 0) setTimeout(() => { launchConfetti(); flashLight(); }, 150);
   } else {
     const tiers = [...cfg.tiers].sort((a, b) => b.minBees - a.minBees);
     const won   = tiers.find(t => score >= t.minBees);
@@ -528,12 +586,38 @@ function showScreen(name) {
 }
 
 // ── Button Listeners ───────────────────────────────────────────────────────
-btnStart.addEventListener('click', () => startGame(false));
-btnDemo.addEventListener('click',  () => startGame(true));
-btnPlayAgain.addEventListener('click', () => {
-  // Clean up any leftover confetti/flash from result screen
+function cleanResultEffects() {
   document.querySelectorAll('.confetti, .light-flash').forEach(el => el.remove());
-  showScreen('start');
+}
+
+function openNameScreen() {
+  nameError.textContent = '';
+  showScreen('name');
+  playerInput.focus();
+}
+
+function submitName() {
+  const name = playerInput.value.trim();
+  if (!name) {
+    nameError.textContent = 'Please enter your name to play.';
+    playerInput.focus();
+    return;
+  }
+  GameState.playerName = name;
+  startGame(true);
+}
+
+btnStart.addEventListener('click', () => startGame(false));
+btnDemo.addEventListener('click',  openNameScreen);
+btnNameStart.addEventListener('click', submitName);
+playerInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+btnBackName.addEventListener('click',   () => showScreen('start'));
+btnBackResult.addEventListener('click', () => { cleanResultEffects(); showScreen('start'); });
+btnPlayAgain.addEventListener('click', () => {
+  cleanResultEffects();
+  // Play for Fun stays in its own flow (name prompt, name pre-filled); real game returns to start
+  if (GameState.demoMode) openNameScreen();
+  else showScreen('start');
 });
 
 // ── Init: always start on start screen, reset everything ──────────────────
