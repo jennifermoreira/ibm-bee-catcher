@@ -24,6 +24,18 @@
   </div>
 
   <!-- ============================================================
+       PLAY FOR FUN — NAME ENTRY SCREEN
+       ============================================================ -->
+  <div id="name-screen" class="screen hidden">
+    <button id="btn-back-name" class="btn-back">&larr; Back</button>
+    <h2 class="name-title">Play for Fun</h2>
+    <p class="subtitle">Enter your name to appear on the leaderboard.</p>
+    <input type="text" id="player-name-input" maxlength="20" placeholder="Your name" autocomplete="off">
+    <div id="name-error"></div>
+    <button id="btn-name-start" class="btn-primary">Start</button>
+  </div>
+
+  <!-- ============================================================
        GAME SCREEN
        ============================================================ -->
   <div id="game-screen" class="screen hidden">
@@ -42,6 +54,9 @@
        RESULT SCREEN
        ============================================================ -->
   <div id="result-screen" class="screen hidden">
+
+    <!-- Back to dashboard (Play for Fun only) -->
+    <button id="btn-back-result" class="btn-back hidden">&larr; Back</button>
 
     <!-- Header row: title + score -->
     <div id="result-header">
@@ -62,8 +77,11 @@
       <p id="result-no-prize" class="hidden"></p>
     </div>
 
-    <!-- Demo mode notice (hidden during real games) -->
-    <p id="result-demo-notice" class="result-demo-notice hidden">🎮 Demo mode — no gifts were awarded. Play the real game to win!</p>
+    <!-- Leaderboard (Play for Fun only) -->
+    <div id="result-leaderboard" class="hidden">
+      <h3>Leaderboard</h3>
+      <ol id="leaderboard-list"></ol>
+    </div>
 
     <!-- Disclaimer -->
     <p id="result-disclaimer" class="result-disclaimer">Gift redemption is subject to availability and while stocks last. Alternative gifts may be provided at the discretion of the booth staff.</p>
