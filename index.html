@@ -81,12 +81,6 @@
       <p id="result-no-prize" class="hidden"></p>
     </div>
 
-    <!-- Leaderboard (Play for Fun only) -->
-    <div id="result-leaderboard" class="hidden">
-      <h3>Leaderboard</h3>
-      <ol id="leaderboard-list"></ol>
-    </div>
-
     <!-- Disclaimer -->
     <p id="result-disclaimer" class="result-disclaimer">Gift redemption is subject to availability and while stocks last. Alternative gifts may be provided at the discretion of the booth staff.</p>
 
@@ -95,6 +89,14 @@
       <button id="btn-play-again" class="btn-primary">Play Again</button>
     </div>
 
+  </div>
+
+  <!-- ============================================================
+       LIVE LEADERBOARD (Play for Fun) — visible on name, game and result screens
+       ============================================================ -->
+  <div id="live-board" class="hidden">
+    <h3>Leaderboard</h3>
+    <ol id="leaderboard-list"></ol>
   </div>
 
   <!-- ============================================================
@@ -177,6 +179,15 @@
             <option value="insane">Insane — very fast bees</option>
           </select>
         </div>
+      </div>
+
+      <!-- Demo Leaderboard -->
+      <div class="admin-section">
+        <div class="daily-stats-header">
+          <h3>Demo Leaderboard</h3>
+          <button id="btn-reset-leaderboard" class="btn-reset-daily" title="Remove all names and scores from the Play for Fun leaderboard">↺ Reset Leaderboard</button>
+        </div>
+        <p class="inv-note">Clears all names and scores from the Play for Fun leaderboard (on all devices) so a new demo session can start fresh.</p>
       </div>
 
       <!-- Prize Tiers -->

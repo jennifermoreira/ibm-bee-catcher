@@ -114,7 +114,7 @@ const btnBackName   = document.getElementById('btn-back-name');
 const btnBackResult = document.getElementById('btn-back-result');
 const playerInput   = document.getElementById('player-name-input');
 const nameError     = document.getElementById('name-error');
-const resultBoard   = document.getElementById('result-leaderboard');
+const liveBoard     = document.getElementById('live-board');
 const boardList     = document.getElementById('leaderboard-list');
 const bgCanvas      = document.getElementById('bg-canvas');
 
@@ -425,14 +425,38 @@ const FB_BOARD_PATH = 'ibm_bee_catcher/leaderboard';
 const BOARD_LS_KEY  = 'ibm_bee_catcher_leaderboard_v1';
 const BOARD_SIZE    = 10;
 
+let myEntryId = null; // id of the current player's entry (highlighted on the board)
+
 const Leaderboard = {
+  entries: [], // every entry in the current demo session (kept live by init())
   _local() {
     try { return JSON.parse(localStorage.getItem(BOARD_LS_KEY)) || []; } catch { return []; }
   },
   _top(entries) {
-    return entries
+    return [...entries]
       .sort((a, b) => b.score - a.score || a.ts - b.ts)
       .slice(0, BOARD_SIZE);
+  },
+  _norm(name) { return String(name).trim().toLowerCase(); },
+  _set(list) {
+    this.entries = list;
+    try { localStorage.setItem(BOARD_LS_KEY, JSON.stringify(list)); } catch {}
+    renderLeaderboard(this._top(list), myEntryId);
+  },
+  // Render local data now, then keep the board live from Firebase (all devices)
+  init() {
+    this._set(this._local());
+    if (!_fbDb) return;
+    _fbDb.ref(FB_BOARD_PATH).on('value', snap => {
+      const list = [];
+      snap.forEach(child => { list.push({ id: child.key, ...child.val() }); });
+      this._set(list);
+    }, e => console.warn('[BeeCatcher] Leaderboard listener error:', e));
+  },
+  // Names are unique, ignoring case and surrounding spaces
+  isNameTaken(name) {
+    const n = this._norm(name);
+    return this.entries.some(e => this._norm(e.name) === n);
   },
   // Save a score; returns the new entry's id
   add(name, score) {
@@ -445,22 +469,18 @@ const Leaderboard = {
     } else {
       id = 'local-' + entry.ts;
     }
-    const local = this._local();
-    local.push({ ...entry, id });
-    try { localStorage.setItem(BOARD_LS_KEY, JSON.stringify(this._top(local))); } catch {}
+    myEntryId = id;
+    this._set([...this.entries, { ...entry, id }]);
     return id;
   },
-  // Calls cb(entries) immediately with local data, then again with Firebase data when available
-  load(cb) {
-    cb(this._top(this._local()));
-    if (!_fbDb) return;
-    _fbDb.ref(FB_BOARD_PATH).orderByChild('score').limitToLast(BOARD_SIZE).once('value')
-      .then(snap => {
-        const list = [];
-        snap.forEach(child => { list.push({ id: child.key, ...child.val() }); });
-        cb(this._top(list));
-      })
-      .catch(e => console.warn('[BeeCatcher] Leaderboard read failed:', e));
+  // Wipe the leaderboard (used by the admin panel to start a fresh demo session)
+  reset() {
+    myEntryId = null;
+    this._set([]);
+    if (_fbDb) {
+      _fbDb.ref(FB_BOARD_PATH).remove()
+        .catch(e => console.warn('[BeeCatcher] Leaderboard reset failed:', e));
+    }
   },
 };
 
@@ -493,7 +513,6 @@ function showResult(score) {
 
   const disclaimer = document.getElementById('result-disclaimer');
   disclaimer.classList.toggle('hidden', demo);
-  resultBoard.classList.toggle('hidden', !demo);
   btnBackResult.classList.toggle('hidden', !demo);
   document.getElementById('result-body').classList.toggle('hidden', demo);
 
@@ -502,8 +521,7 @@ function showResult(score) {
     resultPrize.classList.add('hidden');
     resultGiftPanel.classList.add('hidden');
     resultNoPrize.classList.add('hidden');
-    const id = Leaderboard.add(GameState.playerName, score);
-    Leaderboard.load(entries => renderLeaderboard(entries, id));
+    Leaderboard.add(GameState.playerName, score);
     if (score > 0) setTimeout(() => { launchConfetti(); flashLight(); }, 150);
   } else {
     const tiers = [...cfg.tiers].sort((a, b) => b.minBees - a.minBees);
@@ -583,6 +601,9 @@ function showScreen(name) {
   Object.entries(screens).forEach(([key, el]) => {
     el.style.display = (key === name) ? 'flex' : 'none';
   });
+  // Live leaderboard stays visible throughout the Play for Fun flow
+  const showBoard = name === 'name' || ((name === 'game' || name === 'result') && GameState.demoMode);
+  liveBoard.classList.toggle('hidden', !showBoard);
 }
 
 // ── Button Listeners ───────────────────────────────────────────────────────
@@ -592,6 +613,9 @@ function cleanResultEffects() {
 
 function openNameScreen() {
   nameError.textContent = '';
+  playerInput.value = ''; // each play needs a new, unique name
+  myEntryId = null;
+  renderLeaderboard(Leaderboard._top(Leaderboard.entries), null);
   showScreen('name');
   playerInput.focus();
 }
@@ -603,6 +627,12 @@ function submitName() {
     playerInput.focus();
     return;
   }
+  if (Leaderboard.isNameTaken(name)) {
+    nameError.textContent = 'That name is already on the leaderboard. Please enter a different name.';
+    playerInput.focus();
+    playerInput.select();
+    return;
+  }
   GameState.playerName = name;
   startGame(true);
 }
@@ -611,6 +641,7 @@ btnStart.addEventListener('click', () => startGame(false));
 btnDemo.addEventListener('click',  openNameScreen);
 btnNameStart.addEventListener('click', submitName);
 playerInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+playerInput.addEventListener('input', () => { nameError.textContent = ''; });
 btnBackName.addEventListener('click',   () => showScreen('start'));
 btnBackResult.addEventListener('click', () => { cleanResultEffects(); showScreen('start'); });
 btnPlayAgain.addEventListener('click', () => {
@@ -622,5 +653,6 @@ btnPlayAgain.addEventListener('click', () => {
 
 // ── Init: always start on start screen, reset everything ──────────────────
 showScreen('start');
+Leaderboard.init();
 initBackground();
 animateBackground();

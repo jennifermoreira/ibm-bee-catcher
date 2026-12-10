@@ -805,6 +805,14 @@ function showAdminToast(msg) {
   setTimeout(() => toast.remove(), 2500);
 }
 
+// ── Reset Leaderboard Button (demo session) ────────────────────────────────
+document.getElementById('btn-reset-leaderboard').addEventListener('click', () => {
+  const confirmed = window.confirm('Remove all names and scores from the Play for Fun leaderboard?\n\nThis cannot be undone.');
+  if (!confirmed) return;
+  Leaderboard.reset();
+  showAdminToast('Leaderboard has been reset.');
+});
+
 // ── Apply saved appearance on page load ────────────────────────────────────
 applyAppearance(AdminConfig.get());
 // Seed inventory for any tiers that don't yet have a balance entry
