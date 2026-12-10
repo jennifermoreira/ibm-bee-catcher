@@ -320,6 +320,8 @@ function updateHUD() {
 }
 
 // ── Start Game ─────────────────────────────────────────────────────────────
+const DEMO_DURATION = 20; // Play for Fun always runs for 20 seconds (ignores admin duration)
+
 function startGame(demo = false) {
   GameState.demoMode = demo;
 
@@ -333,7 +335,7 @@ function startGame(demo = false) {
   cancelAnimationFrame(GameState.animFrame);
 
   GameState.score = 0;
-  GameState.timeLeft = cfg.duration;
+  GameState.timeLeft = demo ? DEMO_DURATION : cfg.duration;
   GameState.running = true;
   GameState.bees = [];
   GameState.combo = 0;
