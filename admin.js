@@ -19,6 +19,7 @@ const FIREBASE_CONFIG = {
 let _fbDb = null;
 const FB_INV_PATH   = 'ibm_bee_catcher/inventory';
 const FB_DAILY_PATH = 'ibm_bee_catcher/daily';
+const FB_CONFIG_PATH = 'ibm_bee_catcher/config';
 
 function initFirebase() {
   try {
@@ -89,6 +90,12 @@ const AdminConfig = {
   },
   save(cfg) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    // Push to Firebase so every device picks up the same settings
+    if (_fbDb) {
+      _fbDb.ref(FB_CONFIG_PATH).set(cfg).catch(e =>
+        console.warn('[BeeCatcher] Firebase config write failed:', e)
+      );
+    }
   },
 };
 
@@ -256,6 +263,21 @@ const DailyStats = {
 // instantly propagates here via WebSocket push.
 function attachFirebaseInventoryListener() {
   if (!_fbDb) return;
+
+  // Game config listener (duration, difficulty, tiers, appearance) — shared across devices
+  _fbDb.ref(FB_CONFIG_PATH).on('value', snapshot => {
+    const remote = snapshot.val();
+    if (remote) {
+      // Firebase drops empty arrays/strings; fall back to defaults for missing fields
+      const merged = { ...DEFAULT_CONFIG, ...remote };
+      if (!Array.isArray(merged.tiers)) merged.tiers = DEFAULT_CONFIG.tiers;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+      applyAppearance(merged);
+    } else {
+      // Nothing stored remotely yet — publish this device's config as the shared one
+      _fbDb.ref(FB_CONFIG_PATH).set(AdminConfig.get()).catch(() => {});
+    }
+  }, e => console.warn('[BeeCatcher] Firebase config listener error:', e));
 
   // Inventory balance listener
   _fbDb.ref(FB_INV_PATH).on('value', snapshot => {
