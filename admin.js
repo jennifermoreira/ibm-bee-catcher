@@ -34,21 +34,22 @@ function initFirebase() {
 
 // ── Preset Gifts (derived from images in folder) ───────────────────────────
 const PRESET_GIFTS = [
-  { name: 'Notebook with Post-it Notes', file: 'Notebook with Post it Notes.png' },
-  { name: 'Canvas Tote Bag',             file: 'Canvas Tote Bag.png' },
-  { name: 'Pen',                         file: 'Pen.png' },
-  { name: 'Color Changing Cup',          file: 'Color Changing Cup.png' },
-  { name: 'Mobile Phone Stand',          file: 'Mobile Phone Stand.png' },
-  { name: 'Notebook',                    file: 'Notebook.png' },
-  { name: 'Bamboo Charging Cable Set',   file: 'Bamboo Charging Cable Set.png' },
+  { name: 'Rebus Clicker',        file: 'Rebus Clicker.png' },
+  { name: 'Mousepad',             file: 'Mousepad.png' },
+  { name: 'Totebag',              file: 'Totebag.png' },
+  { name: 'Bee Plushie Keychain', file: 'Bee Plushie Keychain.png' },
 ];
 
 // ── Default Config ─────────────────────────────────────────────────────────
 const ADMIN_PASSWORD  = 'admin123';
-const STORAGE_KEY     = 'ibm_bee_catcher_config_v2';
-const INVENTORY_KEY   = 'ibm_bee_catcher_inventory_v2';
+const STORAGE_KEY     = 'ibm_bee_catcher_config_v4';
+const INVENTORY_KEY   = 'ibm_bee_catcher_inventory_v4';
+// Bump this whenever DEFAULT_CONFIG gifts/tiers change. Saved settings (Firebase or
+// browser) from an older version are replaced by the new defaults and stock is reset.
+const CONFIG_VERSION  = 4;
 
 const DEFAULT_CONFIG = {
+  version:     CONFIG_VERSION,
   duration:    10,
   difficulty:  'medium',
   gameTitle:   'IBM Bee Catcher',
@@ -57,23 +58,23 @@ const DEFAULT_CONFIG = {
   tiers: [
     {
       name: 'Bronze Bee',  minBees: 1,
-      gift1: 'Notebook with Post-it Notes', giftImage1: 'Notebook with Post it Notes.png', qty1: 65,
-      gift2: 'Canvas Tote Bag',             giftImage2: 'Canvas Tote Bag.png',             qty2: 70,
+      gift1: 'Rebus Clicker',               giftImage1: 'Rebus Clicker.png',               qty1: 50,
+      gift2: '',                            giftImage2: '',                                  qty2: 0,
     },
     {
       name: 'Silver Bee',  minBees: 12,
-      gift1: 'Pen',                         giftImage1: 'Pen.png',                          qty1: 100,
+      gift1: 'Mousepad',                    giftImage1: 'Mousepad.png',                    qty1: 50,
       gift2: '',                            giftImage2: '',                                  qty2: 0,
     },
     {
       name: 'Golden Bee',  minBees: 18,
-      gift1: 'Color Changing Cup',          giftImage1: 'Color Changing Cup.png',           qty1: 100,
+      gift1: 'Totebag',                     giftImage1: 'Totebag.png',                     qty1: 50,
       gift2: '',                            giftImage2: '',                                  qty2: 0,
     },
     {
       name: 'Diamond Bee', minBees: 25,
-      gift1: 'Bamboo Charging Cable Set',   giftImage1: 'Bamboo Charging Cable Set.png',   qty1: 10,
-      gift2: 'Mobile Phone Stand',          giftImage2: 'Mobile Phone Stand.png',           qty2: 15,
+      gift1: 'Bee Plushie Keychain',        giftImage1: 'Bee Plushie Keychain.png',        qty1: 50,
+      gift2: '',                            giftImage2: '',                                  qty2: 0,
     },
   ],
 };
@@ -83,12 +84,14 @@ const AdminConfig = {
   get() {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : { ...DEFAULT_CONFIG };
+      const parsed = stored ? JSON.parse(stored) : null;
+      return parsed && parsed.version === CONFIG_VERSION ? parsed : { ...DEFAULT_CONFIG };
     } catch {
       return { ...DEFAULT_CONFIG };
     }
   },
   save(cfg) {
+    cfg = { ...cfg, version: CONFIG_VERSION };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
     // Push to Firebase so every device picks up the same settings
     if (_fbDb) {
@@ -267,15 +270,21 @@ function attachFirebaseInventoryListener() {
   // Game config listener (duration, difficulty, tiers, appearance) — shared across devices
   _fbDb.ref(FB_CONFIG_PATH).on('value', snapshot => {
     const remote = snapshot.val();
-    if (remote) {
+    if (remote && remote.version === CONFIG_VERSION) {
       // Firebase drops empty arrays/strings; fall back to defaults for missing fields
       const merged = { ...DEFAULT_CONFIG, ...remote };
       if (!Array.isArray(merged.tiers)) merged.tiers = DEFAULT_CONFIG.tiers;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
       applyAppearance(merged);
     } else {
-      // Nothing stored remotely yet — publish this device's config as the shared one
-      _fbDb.ref(FB_CONFIG_PATH).set(AdminConfig.get()).catch(() => {});
+      // Nothing stored remotely, or it is from an older version — publish the current
+      // defaults as the shared config and reset stock to the configured quantities
+      const fresh = { ...DEFAULT_CONFIG };
+      AdminConfig.save(fresh);
+      const inv = {};
+      fresh.tiers.forEach(t => { inv[t.name] = { qty1: t.qty1, qty2: t.qty2 }; });
+      Inventory.save(inv);
+      applyAppearance(fresh);
     }
   }, e => console.warn('[BeeCatcher] Firebase config listener error:', e));
 
